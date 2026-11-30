@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Life Max</title>
+<meta name="description" content="December life-max tracker and plan">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#F2F3F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1226" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: phone app. Two views (Today, Plan) switched by a bottom tab bar. Pre-dawn indigo with a dawn-amber accent. */
+:root {
+  --bg: #F2F3F7; --surface: #FFFFFF; --sunk: #E8EAF1; --ink: #1B1F3A; --muted: #5D6280; --line: #DCDEE8;
+  --accent: #D9731F; --accent-ink: #A4500E; --accent-soft: #FBE8D6;
+  --done: #2F6B5A; --done-soft: #D6E8E1; --on-done: #FFFFFF;
+  --f-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 10px;
+  --tabs-h: 60px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F1226; --surface: #181C36; --sunk: #13162D; --ink: #E7E8F2; --muted: #9EA2C0; --line: #2C3156;
+    --accent: #F09A4B; --accent-ink: #F5B06E; --accent-soft: #3A2A1E;
+    --done: #5FBF9F; --done-soft: #1C3A33; --on-done: #0F1226;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px));
+  -webkit-tap-highlight-color: transparent;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); }
+.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 22px 32px; display: flex; flex-direction: column; gap: 18px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 7vw, 44px); line-height: 1.05; margin: 4px 0 0; letter-spacing: -0.01em; text-wrap: balance; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; min-width: 0; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-family: var(--f-display); font-weight: 700; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat .v small { font-family: var(--f-body); font-size: 13px; font-weight: 500; color: var(--muted); }
+.banner { background: var(--accent-soft); border-radius: var(--r); padding: 12px 16px; }
+.banner strong { color: var(--accent-ink); }
+.layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.day-head { display: flex; align-items: center; gap: 10px; }
+.day-title { flex: 1; min-width: 0; }
+.day-title h2 { font-family: var(--f-display); font-size: 23px; font-weight: 700; margin: 0; line-height: 1.2; }
+.meta { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.nav { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 20px; cursor: pointer; display: grid; place-items: center; }
+.nav:disabled { opacity: .35; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.progress { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; }
+.bar { flex: 1; height: 8px; background: var(--sunk); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--done); transition: width .25s ease; }
+.progress .count { font-family: var(--f-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.group { margin-top: 16px; }
+.group h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+.group.special h3 { color: var(--accent-ink); }
+.item { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 10px 8px; margin: 0 -8px; border-radius: 8px; cursor: pointer; }
+.item:active { background: var(--sunk); }
+@media (hover: hover) { .item:hover { background: var(--sunk); } }
+.item input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.box { flex: none; width: 24px; height: 24px; margin-top: 0; border-radius: 6px; border: 2px solid var(--line); display: grid; place-items: center; background: var(--surface); }
+.box svg { width: 14px; height: 14px; opacity: 0; }
+.box svg path { stroke: var(--on-done); }
+.item input:checked + .box { background: var(--done); border-color: var(--done); }
+.item input:checked + .box svg { opacity: 1; }
+.item input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+.txt { min-width: 0; }
+.lbl { font-weight: 500; }
+.item input:checked ~ .txt .lbl { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted); }
+.sub { font-size: 13px; color: var(--muted); }
+.tag { display: inline-block; font-family: var(--f-mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); margin-left: 6px; vertical-align: 1px; }
+.weight { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.weight label { font-weight: 500; }
+.weight input { width: 100px; font: inherit; font-size: 16px; font-family: var(--f-mono); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.weight .sub { flex-basis: 100%; }
+.status { font-size: 12px; color: var(--muted); margin-top: 14px; }
+.status.warn { color: var(--accent-ink); }
+h2.section { font-family: var(--f-display); font-size: 18px; font-weight: 700; margin: 0 0 12px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dow { font-family: var(--f-mono); font-size: 11px; color: var(--muted); text-align: center; }
+.cell { position: relative; aspect-ratio: 1 / 1; max-width: 100%; min-width: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-family: var(--f-mono); font-size: 13px; cursor: pointer; padding: 4px 5px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; overflow: hidden; }
+.cell .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--done-soft); }
+.cell span { position: relative; }
+.cell .g { font-size: 10px; color: var(--muted); }
+.cell.full { background: var(--done); border-color: var(--done); color: var(--on-done); }
+.cell.full .g { color: var(--on-done); opacity: .8; }
+.cell.full .fill { display: none; }
+.cell.future { color: var(--muted); }
+.cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cell.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); display: inline-block; }
+.sw.part { background: var(--done-soft); }
+.sw.full { background: var(--done); border-color: var(--done); }
+.sw.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.wk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 16px; margin: 0; }
+.wk dt { color: var(--muted); font-size: 13px; }
+.wk dd { margin: 0; font-size: 14px; }
+.wk dd.mono { font-family: var(--f-mono); font-size: 13px; }
+.spark svg { display: block; width: 100%; height: auto; }
+.sp-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.sp-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sp-area { fill: var(--accent-soft); }
+.sp-dot { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+.sp-end { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.sp-txt { fill: var(--muted); font-family: var(--f-mono); font-size: 10px; }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn { font: inherit; font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* Plan view */
+.plan-chips { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding-block: 10px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; max-width: 720px; margin: 0 auto; }
+.chips::-webkit-scrollbar { display: none; }
+.chips a { flex: none; font-size: 13px; font-weight: 500; color: var(--ink); text-decoration: none; padding: 6px 12px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); }
+.plan { max-width: 720px; margin: 0 auto; padding-block: 8px 32px; font-size: 16px; line-height: 1.6; }
+.plan section { padding-top: 26px; scroll-margin-top: 64px; }
+.plan h2 { font-family: var(--f-display); font-weight: 700; font-size: 25px; line-height: 1.2; margin: 0 0 4px; text-wrap: balance; }
+.plan .kicker { color: var(--muted); margin: 0 0 14px; }
+.plan h3 { font-size: 13px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 22px 0 6px; }
+.plan p { margin: 0 0 10px; max-width: 65ch; }
+.plan ul, .plan ol { margin: 0 0 10px; padding-left: 1.2em; }
+.plan li { margin: 3px 0; }
+.plan a { color: var(--accent-ink); }
+strong { font-weight: 600; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+.note strong { color: var(--accent-ink); }
+.pbox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+.tbl { overflow-x: auto; margin: 10px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+th { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+td.t { font-family: var(--f-mono); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 600; background: var(--done-soft); }
+.nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+@media (max-width: 560px) { .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.num { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.num .k { font-size: 12px; color: var(--muted); }
+.num .v { font-family: var(--f-display); font-weight: 700; font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.num.key { border-color: var(--done); background: var(--done-soft); }
+.rules { list-style: none; padding: 0 !important; display: grid; gap: 8px; }
+.rules li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0; }
+.rules b { font-family: var(--f-display); font-size: 17px; display: block; }
+.check { list-style: none; padding: 0 !important; }
+.check li { padding-left: 28px; position: relative; }
+.check li::before { content: ""; position: absolute; left: 0; top: 5px; width: 16px; height: 16px; border: 2px solid var(--line); border-radius: 4px; }
+
+/* Tab bar */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+}
+.tabs button { flex: 1; height: var(--tabs-h); border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+.tabs button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tabs button[aria-selected="true"] { color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<!-- ================= TODAY ================= -->
+<div id="view-today" class="gutter">
+<div class="wrap">
+  <header>
+    <div class="eyebrow">1–31 December 2026</div>
+    <h1>December Life Max</h1>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="stats" aria-label="Month so far">
+    <div class="stat"><div class="k">Days at 80%+</div><div class="v" id="st-days">0 <small>/ 31</small></div></div>
+    <div class="stat"><div class="k">Streak</div><div class="v" id="st-streak">0 <small>days</small></div></div>
+    <div class="stat"><div class="k">Today</div><div class="v" id="st-today">–</div></div>
+    <div class="stat"><div class="k">Weight, 7-day avg</div><div class="v" id="st-weight">–</div></div>
+  </section>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="day-name">
+      <div class="day-head">
+        <button class="nav" id="prev" type="button" aria-label="Previous day">‹</button>
+        <div class="day-title">
+          <h2 id="day-name">Tuesday 1 December</h2>
+          <div class="meta" id="day-meta">Week 1</div>
+        </div>
+        <button class="nav" id="next" type="button" aria-label="Next day">›</button>
+      </div>
+      <div class="progress">
+        <div class="bar"><i id="bar"></i></div>
+        <div class="count" id="count">0 / 0</div>
+      </div>
+      <div id="groups"></div>
+      <div class="weight">
+        <label for="weight-in">Morning weight</label>
+        <input id="weight-in" type="text" inputmode="decimal" placeholder="88.5" autocomplete="off">
+        <span class="meta">kg</span>
+        <div class="sub">After the toilet, before eating. Only the weekly average matters.</div>
+      </div>
+      <div class="status" id="status" role="status">Saved on this phone</div>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-labelledby="cal-h">
+        <h2 class="section" id="cal-h">The month</h2>
+        <div class="cal" id="cal"></div>
+        <div class="legend">
+          <span><i class="sw part"></i>Partly done</span>
+          <span><i class="sw full"></i>80% or more</span>
+          <span><i class="sw today"></i>Today</span>
+          <span>U / L = upper / lower body</span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="wk-h">
+        <h2 class="section" id="wk-h">Week 1 targets</h2>
+        <dl class="wk" id="wk"></dl>
+      </section>
+
+      <section class="card" aria-labelledby="sp-h">
+        <h2 class="section" id="sp-h">Weight</h2>
+        <div class="spark" id="spark"></div>
+      </section>
+
+      <section class="card" aria-labelledby="bk-h">
+        <h2 class="section" id="bk-h">Backup</h2>
+        <p class="sub" style="margin:0 0 12px">Your ticks are saved only on this phone. Save a backup every Sunday so nothing is lost if you clear Brave.</p>
+        <div class="btn-row">
+          <button class="btn primary" id="export" type="button">Save backup</button>
+          <button class="btn" id="import" type="button">Restore backup</button>
+          <input id="import-file" type="file" accept="application/json,.json" hidden>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ================= PLAN ================= -->
+<div id="view-plan" hidden>
+<nav class="plan-chips gutter" aria-label="Plan sections"><div class="chips">
+  <a href="#p-day1">Day 1</a><a href="#p-schedule">Schedule</a><a href="#p-skin">Skin</a><a href="#p-gym">Gym</a><a href="#p-food">Food</a><a href="#p-voice">Voice</a><a href="#p-sleep">Sleep</a><a href="#p-quran">Quran</a><a href="#p-games">Games</a><a href="#p-checkin">Check-in</a><a href="#p-videos">Videos</a>
+</div></nav>
+<main class="plan gutter">
+
+<section id="p-day1">
+  <h2>Day 1: your “before”</h2>
+  <p class="kicker">Do this on 1 December, before anything changes.</p>
+  <ul class="check">
+    <li>Weigh yourself in the morning, after the toilet, before eating</li>
+    <li>Photos: face (front and side) and body (front, side, back). Same place, same light, same time of day</li>
+    <li>Voice: record yourself reading the same Swedish text for 1 minute. You’ll record it again on 31 December</li>
+    <li>Write down how you sleep, how you feel and how many hours a week you game now</li>
+  </ul>
+</section>
+
+<section id="p-schedule">
+  <h2>A work day</h2>
+  <p class="kicker">The goal for weeks 3–4. Weeks 1–2 wake up and sleep later; see <a href="#p-sleep">Sleep</a>.</p>
+  <div class="tbl"><table>
+    <tr><th>Time</th><th>What</th></tr>
+    <tr><td class="t">05:00</td><td>Wake up → wudu → tahajjud</td></tr>
+    <tr><td class="t">~05:40</td><td>Fajr</td></tr>
+    <tr><td class="t">~05:50</td><td>Quran 15–20 min</td></tr>
+    <tr><td class="t">~06:30</td><td>Morning skincare, breakfast with protein, go to work</td></tr>
+    <tr><td class="t">08–17</td><td>Work. Both fika breaks = incline walk</td></tr>
+    <tr><td class="t">~17:30</td><td>Gym (4 days a week)</td></tr>
+    <tr><td class="t">~19:00</td><td>Dinner, log your food</td></tr>
+    <tr><td class="t">After Isha</td><td>Read Swedish: 10 min aloud + 10–20 min silently</td></tr>
+    <tr><td class="t">21:15</td><td>Evening skincare, phone away from the bed</td></tr>
+    <tr><td class="t">21:30–22:00</td><td>Lights off</td></tr>
+  </table></div>
+  <div class="note"><strong>The big rule:</strong> waking up at 05:00 doesn’t fail in the morning. It fails the night before.</div>
+</section>
+
+<section id="p-skin">
+  <h2>Skin</h2>
+  <p class="kicker">CeraVe cleanser, CeraVe moisturiser, Altruist SPF 50, The Ordinary Hyaluronic Acid 2% + B5 and an exfoliant.</p>
+  <div class="pbox"><strong>Buy a retinol (beginner):</strong> The Ordinary Retinol 0.2% in Squalane, or Granactive Retinoid 2% Emulsion (the gentlest). Not a strong 1%. You won’t use it until 15 December.</div>
+  <h3>Morning</h3>
+  <ol><li>CeraVe cleanser (or just water)</li><li>Hyaluronic acid on <strong>damp</strong> skin</li><li>CeraVe moisturiser</li><li>Altruist SPF 50, every day, even when it’s cloudy</li></ol>
+  <h3>Evening</h3>
+  <ol><li>CeraVe cleanser</li><li>Only on its nights: exfoliant <strong>or</strong> retinol, never both</li><li>Hyaluronic acid (optional)</li><li>CeraVe moisturiser</li></ol>
+  <h3>One new product per week</h3>
+  <div class="tbl"><table>
+    <tr><th>Week</th><th>Add</th></tr>
+    <tr><td class="t">1–7 Dec</td><td>Basics + hyaluronic acid only</td></tr>
+    <tr><td class="t">8–14 Dec</td><td>Exfoliant 2 nights (Wed + Sun)</td></tr>
+    <tr><td class="t">15–21 Dec</td><td>Retinol 2 nights (Mon + Thu), pea-sized, on dry skin</td></tr>
+    <tr><td class="t">22–31 Dec</td><td>Retinol 3 nights (Mon + Thu + Sat) if there’s no redness or peeling</td></tr>
+  </table></div>
+  <div class="note"><strong>Check your exfoliant’s name.</strong> The red “AHA 30% + BHA 2% Peeling Solution” is strong: once a week at most, 10 min, rinse off. “Glycolic Acid 7% Toning Solution” is fine 2–3 times a week.</div>
+  <p>Test new products on a small spot by your jaw for 1–2 days first. Also get a lip balm and change your pillowcase every week.</p>
+</section>
+
+<section id="p-gym">
+  <h2>Gym and cardio</h2>
+  <p class="kicker">4 days a week. Not missing a session matters more than doing the most sessions.</p>
+  <div class="tbl"><table>
+    <tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr>
+    <tr><td>Upper</td><td>Lower</td><td>Rest</td><td>Upper</td><td>Lower</td><td>Rest / walk</td><td>Rest</td></tr>
+  </table></div>
+  <ul>
+    <li><strong>After 2 weeks:</strong> if you sleep 7+ hours, keep getting stronger and don’t feel worn out, switch to 2-on-1-off.</li>
+    <li><strong>2 sets only work if they’re hard.</strong> Stop with 1–2 reps left in the tank.</li>
+    <li><strong>Progressive overload:</strong> top of the rep range on every set → add weight next time. Log every session.</li>
+  </ul>
+  <h3>Cardio</h3>
+  <p>Fika walks: 2 × 20 min at <strong>9% incline</strong> (10 min at 4.8 km/h + 10 min at 4 km/h). Hold the rails as little as you can. <strong>10,000 steps every day</strong>. No extra cardio needed.</p>
+</section>
+
+<section id="p-food">
+  <h2>Food</h2>
+  <p class="kicker">180 cm, about 88 kg, goal: lose fat. You burn roughly 2,900 kcal a day (an estimate).</p>
+  <div class="nums">
+    <div class="num key"><div class="k">Calories</div><div class="v">2,400</div></div>
+    <div class="num key"><div class="k">Protein</div><div class="v">160 g</div></div>
+    <div class="num"><div class="k">Fat</div><div class="v">~70 g</div></div>
+    <div class="num"><div class="k">Carbs</div><div class="v">~280 g</div></div>
+  </div>
+  <ul>
+    <li>Protein at every meal: chicken, meat, fish, eggs, kvarg, cottage cheese, Greek yoghurt, lentils.</li>
+    <li>Fat no lower than about 60 g. Most carbs around the gym.</li>
+    <li>Weigh every morning, but <strong>only look at the weekly average</strong>.</li>
+  </ul>
+  <h3>Adjust with the weekly average</h3>
+  <ul>
+    <li>Week 1 often drops 1–2 kg of water. Ignore it.</li>
+    <li>After that: <strong>−0.4 to −0.8 kg a week</strong>.</li>
+    <li>Stands still for 2 weeks → eat 150–200 kcal less.</li>
+    <li>More than 1 kg a week after week 1 → eat 150 kcal more.</li>
+  </ul>
+  <h3>Calorie counter (free)</h3>
+  <p><strong>OpenNutriTracker</strong>: free, open source, no ads, barcode scanner. Backup: the free version of <strong>Cronometer</strong>.</p>
+  <h3>Thick protein shake</h3>
+  <div class="tbl"><table>
+    <tr><th>Ingredient</th><th>Amount</th><th>Protein</th></tr>
+    <tr><td>Body Science Whey 80%</td><td class="t">1 scoop (~30 g)</td><td class="t">~24 g</td></tr>
+    <tr><td>Kvarg (naturell or vanilj)</td><td class="t">200 g</td><td class="t">~20–24 g</td></tr>
+    <tr><td>Milk</td><td class="t">150 ml</td><td class="t">~5 g</td></tr>
+    <tr><td>Ice</td><td class="t">4–5 cubes</td><td class="t">0</td></tr>
+    <tr class="total"><td>Total</td><td class="t">~350 kcal</td><td class="t">~50 g</td></tr>
+  </table></div>
+  <p><strong>Thick</strong> = kvarg + ice + little liquid. Even thicker: half a frozen banana. <strong>No blender:</strong> whey + 150 ml milk in a shaker, or stir whey into kvarg for a protein pudding.</p>
+</section>
+
+<section id="p-voice">
+  <h2>Voice and speaking</h2>
+  <ul class="rules">
+    <li><b>Half speed</b>It feels too slow to you but sounds normal to others. Pause at every full stop and comma.</li>
+    <li><b>Talk to the person furthest away</b>Aim your voice at them, not at the floor.</li>
+    <li><b>Finish sentences strong</b>Keep the volume up on the last words. That’s the part people miss.</li>
+  </ul>
+  <h3>Every day, 10 min: read aloud</h3>
+  <ul>
+    <li>1 min: breathe into your belly, then a loud, long “aaa”</li>
+    <li>1 min: read with a pen across your teeth, then without it</li>
+    <li>8 min: read your Swedish book aloud, slowly and loudly</li>
+    <li>Every Sunday: record 1 minute and listen back</li>
+  </ul>
+  <h3>What to talk about</h3>
+  <ul>
+    <li>Open questions: “Hur var helgen?”, “Vad gör du på fritiden?”</li>
+    <li>Follow-ups: “Hur då?”, “Vad hände sen?”, “Hur kändes det?”</li>
+    <li>FORD: Family, Occupation, Recreation, Dreams</li>
+    <li>Have 2–3 things of your own ready: the gym, your book, this challenge</li>
+  </ul>
+  <h3>Vocabulary</h3>
+  <ul>
+    <li>Read Swedish <strong>20–30 min a day</strong>. More than ~5 unknown words a page → pick an easier text.</li>
+    <li>5 new words a day in a notebook or Anki, and use them the same day.</li>
+    <li><strong>8 Sidor</strong>, <strong>SVT Nyheter på lätt svenska</strong>, <strong>Sveriges Radio Klartext</strong>.</li>
+    <li>Free books from the library and the <strong>Biblio</strong> app. Start with <strong>Atomvanor</strong>.</li>
+  </ul>
+</section>
+
+<section id="p-sleep">
+  <h2>Sleep</h2>
+  <p class="kicker">Fajr is around 05:40. Going to bed earlier is the hard part.</p>
+  <div class="tbl"><table>
+    <tr><th>Week</th><th>Wake up</th><th>Lights off</th><th>Sleep</th></tr>
+    <tr><td class="t">1–7 Dec</td><td class="t">05:25</td><td class="t">23:00</td><td class="t">~6.5 h</td></tr>
+    <tr><td class="t">8–14 Dec</td><td class="t">05:15</td><td class="t">22:30</td><td class="t">~6.75 h</td></tr>
+    <tr><td class="t">15–21 Dec</td><td class="t">05:00</td><td class="t">22:00</td><td class="t">7 h</td></tr>
+    <tr><td class="t">22–31 Dec</td><td class="t">05:00</td><td class="t">21:45</td><td class="t">~7.25 h</td></tr>
+  </table></div>
+  <ul>
+    <li>Alarm on the <strong>other side of the room</strong>. Feet on the floor, light on, straight to wudu.</li>
+    <li>Same times every day, weekends too (at most 1 hour later). Don’t nap after work.</li>
+    <li>No screens the last 30–45 min. No coffee after about 14:00.</li>
+  </ul>
+</section>
+
+<section id="p-quran">
+  <h2>Quran</h2>
+  <p class="kicker">15–20 min every morning, after fajr.</p>
+  <ul>
+    <li><strong>5 min review:</strong> An-Nas to Al-Qari’ah. Recite them in tahajjud too.</li>
+    <li><strong>10 min new memorisation</strong>, about one surah a week.</li>
+    <li><strong>A few minutes on the meaning</strong> of the surah you’re learning.</li>
+  </ul>
+  <div class="tbl"><table>
+    <tr><th>Week</th><th>New surah</th></tr>
+    <tr><td class="t">1–7 Dec</td><td>Al-‘Adiyat (100)</td></tr>
+    <tr><td class="t">8–14 Dec</td><td>Az-Zalzalah (99)</td></tr>
+    <tr><td class="t">15–21 Dec</td><td>Al-Bayyinah (98)</td></tr>
+    <tr><td class="t">22–31 Dec</td><td>Al-Qadr (97)</td></tr>
+  </table></div>
+  <p>Apps: <strong>Quran.com</strong> and <strong>Tarteel</strong>.</p>
+</section>
+
+<section id="p-games">
+  <h2>Video games</h2>
+  <ul>
+    <li><strong>Monday–Friday: none.</strong></li>
+    <li><strong>Saturday–Sunday: 2 hours at most</strong>, after gym, Quran and reading.</li>
+    <li>Make starting hard: unplug the console and put it away, uninstall from the PC.</li>
+    <li>Decide what you’ll do instead before the urge comes: walk, read, call a friend.</li>
+  </ul>
+</section>
+
+<section id="p-checkin">
+  <h2>Every Sunday: check-in</h2>
+  <ul class="check">
+    <li>This week’s average weight vs last week’s</li>
+    <li>Gym sessions (goal: 4)</li>
+    <li>Average wake-up time</li>
+    <li>Record 1 minute of your voice</li>
+    <li>Skin: OK to add the next product?</li>
+    <li>Hours of gaming</li>
+    <li>Save a backup in the Today tab</li>
+  </ul>
+  <div class="note"><strong>31 December:</strong> same photos, same light, same weigh-in, same voice text. Compare with day 1.</div>
+</section>
+
+<section id="p-videos">
+  <h2>Videos and channels</h2>
+  <p class="kicker">Search on YouTube. At most ~20 min a day; watching isn’t doing.</p>
+  <div class="tbl"><table>
+    <tr><th>Area</th><th>Channel or video</th></tr>
+    <tr><td>Gym</td><td><strong>Jeff Nippard</strong>, <strong>Renaissance Periodization</strong></td></tr>
+    <tr><td>Food</td><td><strong>Jeff Nippard</strong>: “how to lose fat”</td></tr>
+    <tr><td>Skin</td><td><strong>Dr Dray</strong>, <strong>Dr Sam Bunting</strong></td></tr>
+    <tr><td>Voice</td><td><strong>Julian Treasure</strong>: “How to speak so that people want to listen” (TED), <strong>Vinh Giang</strong></td></tr>
+    <tr><td>Talking</td><td><strong>Charisma on Command</strong></td></tr>
+    <tr><td>Swedish</td><td><strong>SVT Nyheter på lätt svenska</strong></td></tr>
+    <tr><td>Sleep</td><td>“Andrew Huberman sleep toolkit”</td></tr>
+  </table></div>
+</section>
+</main>
+</div>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button type="button" role="tab" id="tab-today" aria-selected="true" aria-controls="view-today">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>Today
+  </button>
+  <button type="button" role="tab" id="tab-plan" aria-selected="false" aria-controls="view-plan">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6M9 8h3"/></svg>Plan
+  </button>
+</nav>
+
+<script>
+(function () {
+  var Y = 2026, M = 11, N = 31;
+  var LS_KEY = 'lifemax-dec-2026';
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function idFor(d) { return '2026-12-' + pad(d); }
+
+  var WEEK = [null,
+    { range: '1–7 Dec', wake: '05:25', lights: '23:00', surah: "Al-'Adiyat (100)", skin: 'Basics + hyaluronic acid only' },
+    { range: '8–14 Dec', wake: '05:15', lights: '22:30', surah: 'Az-Zalzalah (99)', skin: 'Add exfoliant: Wed + Sun' },
+    { range: '15–21 Dec', wake: '05:00', lights: '22:00', surah: 'Al-Bayyinah (98)', skin: 'Add retinol: Mon + Thu. Exfoliant Wed + Sun' },
+    { range: '22–31 Dec', wake: '05:00', lights: '21:45', surah: 'Al-Qadr (97)', skin: 'Retinol Mon + Thu + Sat. Exfoliant Wed + Sun' }
+  ];
+  var DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var GYM = { 1: 'Upper body', 2: 'Lower body', 4: 'Upper body', 5: 'Lower body' };
+  function weekOf(d) { return Math.min(4, Math.floor((d - 1) / 7) + 1); }
+  function dowOf(d) { return new Date(Y, M, d).getDay(); }
+  function product(d) {
+    var w = weekOf(d), g = dowOf(d);
+    if (w >= 2 && (g === 3 || g === 0)) return 'Exfoliant';
+    if (w === 3 && (g === 1 || g === 4)) return 'Retinol';
+    if (w === 4 && (g === 1 || g === 4 || g === 6)) return 'Retinol';
+    return null;
+  }
+
+  function groupsFor(d) {
+    var w = WEEK[weekOf(d)], g = dowOf(d), weekend = (g === 0 || g === 6), p = product(d);
+    var extra = [];
+    if (d === 1) extra.push({ k: 'baseline', l: 'Before photos, weight and voice', s: 'Face and body photos in the same place and light. Record 1 minute of a Swedish text and keep it.' });
+    if (g === 0) extra.push({ k: 'checkin', l: 'Sunday check-in', s: 'Weekly weight average, gym sessions, 1 minute voice recording, save a backup.' });
+    if (d === N) extra.push({ k: 'after', l: 'After photos, weight and voice', s: 'Same place, same light, same text as 1 December. Compare them.' });
+    var body = [];
+    if (GYM[g]) body.push({ k: 'gym', l: 'Gym: ' + GYM[g], s: 'Stop 1–2 reps before failure. Log every set.' });
+    if (!weekend) body.push({ k: 'fika', l: 'Incline walks at fika', s: '2 × 20 min at 9%, 4.8 then 4 km/h' });
+    body.push({ k: 'steps', l: '10,000 steps' });
+    body.push({ k: 'protein', l: 'Protein 160 g or more', s: 'Thick shake: 1 scoop whey + 200 g kvarg + 150 ml milk + ice' });
+    body.push({ k: 'food', l: 'About 2,400 kcal, all logged', s: 'OpenNutriTracker · fat ~70 g · carbs the rest' });
+    var out = [];
+    if (extra.length) out.push({ t: 'Today only', special: true, items: extra });
+    out.push({ t: 'Morning', items: [
+      { k: 'wake', l: 'Up by ' + w.wake, s: 'Alarm across the room. Feet on the floor, light on, straight to wudu.' },
+      { k: 'tahajjud', l: 'Tahajjud', s: 'Even 2 short rak’ah counts' },
+      { k: 'fajr', l: 'Fajr on time', s: 'Around 05:40' },
+      { k: 'quran', l: 'Quran 15–20 min', s: 'Review An-Nas to Al-Qari’ah. New this week: ' + w.surah },
+      { k: 'skin_am', l: 'Morning skincare + SPF 50', s: 'Cleanser, hyaluronic acid on damp skin, moisturiser, sunscreen' }
+    ] });
+    out.push({ t: 'Body', items: body });
+    out.push({ t: 'Mind', items: [
+      { k: 'aloud', l: 'Read aloud 10 min', s: 'Half speed, loud, finish every sentence strong' },
+      { k: 'read', l: 'Read Swedish 20 min', s: 'Write down 5 new words and use them today' }
+    ] });
+    out.push({ t: 'Night', items: [
+      { k: 'skin_pm', l: 'Evening skincare', tag: p, s: p === 'Retinol' ? 'Pea-sized amount on dry skin, then moisturiser' : (p === 'Exfoliant' ? 'Never on the same night as retinol' : 'Cleanser, then moisturiser') },
+      weekend ? { k: 'games', l: 'Games: 2 hours max', s: 'Only after gym, Quran and reading are done' } : { k: 'games', l: 'No video games' },
+      { k: 'lights', l: 'Lights off by ' + w.lights, s: 'Phone away from the bed. No screens the last 30 min.' }
+    ] });
+    return out;
+  }
+
+  /* ---------- storage (this phone only) ---------- */
+  var days = {};
+  function load() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && typeof o === 'object') for (var id in o) if (/^2026-12-\d\d$/.test(id)) days[id] = o[id];
+    } catch (e) {}
+  }
+  var statusEl = document.getElementById('status');
+  function setStatus(t, warn) { statusEl.textContent = t; statusEl.classList.toggle('warn', !!warn); }
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(days)); setStatus('Saved on this phone'); }
+    catch (e) { setStatus('Couldn’t save. Is private browsing on?', true); }
+  }
+  if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
+
+  function dayData(d) { return days[idFor(d)] || { done: {} }; }
+  function ensure(id) {
+    if (!days[id]) days[id] = { done: {} };
+    if (!days[id].done) days[id].done = {};
+    return days[id];
+  }
+  function score(d) {
+    var items = [];
+    groupsFor(d).forEach(function (g) { items = items.concat(g.items); });
+    var done = dayData(d).done || {};
+    var c = items.filter(function (i) { return done[i.k]; }).length;
+    return { c: c, t: items.length, p: items.length ? c / items.length : 0 };
+  }
+
+  var now, today, sel;
+  function computeToday() {
+    now = new Date();
+    today = (now.getFullYear() === Y && now.getMonth() === M) ? now.getDate() : (now < new Date(Y, M, 1) ? 0 : N + 1);
+  }
+  computeToday();
+  sel = today >= 1 && today <= N ? today : (today > N ? N : 1);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var CHECK = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function renderDay() {
+    var focusId = document.activeElement && document.activeElement.id;
+    var g = dowOf(sel), w = WEEK[weekOf(sel)];
+    $('day-name').textContent = DOW[g] + ' ' + sel + ' December';
+    $('day-meta').textContent = 'Week ' + weekOf(sel) + ' · up ' + w.wake + ' · lights off ' + w.lights + (sel === today ? ' · today' : '');
+    $('prev').disabled = sel <= 1;
+    $('next').disabled = sel >= N;
+    var done = dayData(sel).done || {};
+    var root = $('groups');
+    root.textContent = '';
+    groupsFor(sel).forEach(function (grp) {
+      var sec = document.createElement('div');
+      sec.className = 'group' + (grp.special ? ' special' : '');
+      var h = document.createElement('h3'); h.textContent = grp.t; sec.appendChild(h);
+      grp.items.forEach(function (it) {
+        var lab = document.createElement('label'); lab.className = 'item';
+        var inp = document.createElement('input'); inp.type = 'checkbox'; inp.id = 'chk-' + it.k; inp.dataset.k = it.k; inp.checked = !!done[it.k];
+        var box = document.createElement('span'); box.className = 'box'; box.innerHTML = CHECK;
+        var txt = document.createElement('span'); txt.className = 'txt';
+        var l = document.createElement('div'); l.className = 'lbl'; l.textContent = it.l;
+        if (it.tag) { var t = document.createElement('span'); t.className = 'tag'; t.textContent = it.tag; l.appendChild(t); }
+        txt.appendChild(l);
+        if (it.s) { var s = document.createElement('div'); s.className = 'sub'; s.textContent = it.s; txt.appendChild(s); }
+        lab.appendChild(inp); lab.appendChild(box); lab.appendChild(txt);
+        sec.appendChild(lab);
+      });
+      root.appendChild(sec);
+    });
+    var wi = $('weight-in');
+    if (document.activeElement !== wi) { var wv = dayData(sel).weight; wi.value = typeof wv === 'number' ? String(wv) : ''; }
+    if (focusId && focusId.indexOf('chk-') === 0 && $(focusId)) $(focusId).focus();
+    renderProgress();
+  }
+  function renderProgress() {
+    var s = score(sel);
+    $('bar').style.width = Math.round(s.p * 100) + '%';
+    $('count').textContent = s.c + ' / ' + s.t;
+  }
+  function small(el, text) { var sm = document.createElement('small'); sm.textContent = text; el.appendChild(sm); }
+  function weights() {
+    var out = [];
+    for (var d = 1; d <= N; d++) { var w = dayData(d).weight; if (typeof w === 'number') out.push([d, w]); }
+    return out;
+  }
+  function renderStats() {
+    var last = today > N ? N : Math.max(0, today);
+    var full = 0;
+    for (var d = 1; d <= N; d++) if (score(d).p >= 0.8) full++;
+    var e1 = $('st-days'); e1.textContent = full + ' '; small(e1, '/ 31');
+    var streak = 0;
+    if (last >= 1) { var x = last; if (score(x).p < 0.8) x--; while (x >= 1 && score(x).p >= 0.8) { streak++; x--; } }
+    var e2 = $('st-streak'); e2.textContent = streak + ' '; small(e2, streak === 1 ? 'day' : 'days');
+    var e3 = $('st-today'); e3.textContent = '';
+    if (today >= 1 && today <= N) e3.textContent = Math.round(score(today).p * 100) + '%';
+    else { e3.textContent = '– '; small(e3, today < 1 ? 'starts 1 Dec' : 'month done'); }
+    var ws = weights(), e4 = $('st-weight'); e4.textContent = '';
+    if (!ws.length) { e4.textContent = '–'; return; }
+    var recent = ws.slice(-7);
+    var avg = recent.reduce(function (a, b) { return a + b[1]; }, 0) / recent.length;
+    e4.textContent = avg.toFixed(1) + ' ';
+    if (ws.length > 1) { var diff = avg - ws[0][1]; small(e4, 'kg · ' + (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff).toFixed(1) + ' since ' + ws[0][0] + ' Dec'); }
+    else small(e4, 'kg');
+  }
+  function renderCal() {
+    var cal = $('cal'); cal.textContent = '';
+    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach(function (c) { var e = document.createElement('div'); e.className = 'dow'; e.textContent = c; e.setAttribute('aria-hidden', 'true'); cal.appendChild(e); });
+    var offset = (dowOf(1) + 6) % 7;
+    for (var i = 0; i < offset; i++) cal.appendChild(document.createElement('div'));
+    for (var d = 1; d <= N; d++) {
+      var s = score(d), g = dowOf(d);
+      var b = document.createElement('button'); b.type = 'button';
+      b.className = 'cell' + (s.p >= 0.8 ? ' full' : '') + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (d > today ? ' future' : '');
+      b.dataset.d = d;
+      b.setAttribute('aria-label', DOW[g] + ' ' + d + ' December, ' + Math.round(s.p * 100) + '% done');
+      if (d === sel) b.setAttribute('aria-current', 'date');
+      var f = document.createElement('i'); f.className = 'fill'; f.style.height = (s.p >= 0.8 ? 0 : Math.round(s.p * 100)) + '%';
+      var n = document.createElement('span'); n.textContent = d;
+      b.appendChild(f); b.appendChild(n);
+      if (GYM[g]) { var t = document.createElement('span'); t.className = 'g'; t.textContent = GYM[g][0]; b.appendChild(t); }
+      cal.appendChild(b);
+    }
+  }
+  function renderWeek() {
+    var wn = weekOf(sel), w = WEEK[wn];
+    $('wk-h').textContent = 'Week ' + wn + ' targets';
+    var rows = [['Dates', w.range, true], ['Wake up', w.wake, true], ['Lights off', w.lights, true], ['New surah', w.surah, false], ['Skincare', w.skin, false], ['Gym', 'Mon upper · Tue lower · Thu upper · Fri lower', false]];
+    var dl = $('wk'); dl.textContent = '';
+    rows.forEach(function (r) {
+      var dt = document.createElement('dt'); dt.textContent = r[0];
+      var dd = document.createElement('dd'); dd.textContent = r[1]; if (r[2]) dd.className = 'mono';
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+  }
+  function renderSpark() {
+    var el = $('spark'), pts = weights();
+    if (pts.length < 2) {
+      el.innerHTML = '';
+      var p = document.createElement('p'); p.className = 'empty';
+      p.textContent = pts.length ? 'One weigh-in so far (' + pts[0][1].toFixed(1) + ' kg). The line appears after the second.' : 'Weigh in every morning. The line appears after two days.';
+      el.appendChild(p); return;
+    }
+    var W = 320, H = 120, L = 40, R = 12, T = 12, B = 22;
+    var vals = pts.map(function (q) { return q[1]; });
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), lo = mn, hi = mx;
+    if (hi - lo < 1) { var mid = (hi + lo) / 2; lo = mid - 0.5; hi = mid + 0.5; }
+    function x(d) { return L + (d - 1) / (N - 1) * (W - L - R); }
+    function y(v) { return T + (hi - v) / (hi - lo) * (H - T - B); }
+    var line = pts.map(function (q, i) { return (i ? 'L' : 'M') + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1); }).join(' ');
+    var area = line + ' L' + x(pts[pts.length - 1][0]).toFixed(1) + ' ' + (H - B) + ' L' + x(pts[0][0]).toFixed(1) + ' ' + (H - B) + ' Z';
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Morning weight from ' + mn.toFixed(1) + ' to ' + mx.toFixed(1) + ' kg">';
+    (mn === mx ? [mx] : [mx, mn]).forEach(function (v) {
+      svg += '<line class="sp-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>';
+      svg += '<text class="sp-txt" x="' + (L - 6) + '" y="' + (y(v) + 3).toFixed(1) + '" text-anchor="end">' + v.toFixed(1) + '</text>';
+    });
+    [1, 15, 31].forEach(function (d) { svg += '<text class="sp-txt" x="' + x(d).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + d + ' Dec</text>'; });
+    svg += '<path class="sp-area" d="' + area + '" opacity=".6"/><path class="sp-line" d="' + line + '"/>';
+    pts.forEach(function (q, i) {
+      var last = i === pts.length - 1;
+      svg += '<circle class="' + (last ? 'sp-end' : 'sp-dot') + '" cx="' + x(q[0]).toFixed(1) + '" cy="' + y(q[1]).toFixed(1) + '" r="' + (last ? 4.5 : 2.5) + '"/>';
+    });
+    el.innerHTML = svg + '</svg>';
+  }
+  function renderBanner() {
+    var b = $('banner'); b.textContent = '';
+    if (today < 1) {
+      var daysLeft = Math.round((new Date(Y, M, 1) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+      var s = document.createElement('strong'); s.textContent = daysLeft === 1 ? 'Starts tomorrow. ' : 'Starts 1 December. ';
+      b.appendChild(s); b.append('Tonight: put the console away, set the alarm for 05:25 on the other side of the room, and lights off by 23:00.');
+      b.hidden = false;
+    } else if (today > N) {
+      var s2 = document.createElement('strong'); s2.textContent = 'December is done. ';
+      b.appendChild(s2); b.append('Take your after photos, weigh in and record the same voice text. Then compare with 1 December.');
+      b.hidden = false;
+    } else b.hidden = true;
+  }
+  function renderAll(rebuildDay) { renderStats(); renderCal(); renderSpark(); renderWeek(); if (rebuildDay) renderDay(); else renderProgress(); }
+
+  /* ---------- events ---------- */
+  $('groups').addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.dataset || !t.dataset.k) return;
+    var dd = ensure(idFor(sel));
+    if (t.checked) dd.done[t.dataset.k] = true; else delete dd.done[t.dataset.k];
+    save(); renderAll(false);
+  });
+  $('weight-in').addEventListener('change', function (e) {
+    var raw = String(e.target.value || '').trim().replace(',', '.');
+    var dd = ensure(idFor(sel));
+    if (raw === '') delete dd.weight;
+    else {
+      var v = parseFloat(raw);
+      if (!isFinite(v) || v < 30 || v > 250) { setStatus('Type your weight in kg, for example 88.5.', true); return; }
+      dd.weight = Math.round(v * 10) / 10; e.target.value = String(dd.weight);
+    }
+    save(); renderAll(false);
+  });
+  function go(d) { sel = Math.max(1, Math.min(N, d)); renderAll(true); }
+  $('prev').addEventListener('click', function () { go(sel - 1); });
+  $('next').addEventListener('click', function () { go(sel + 1); });
+  $('cal').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.cell') : null;
+    if (b && b.dataset.d) { go(parseInt(b.dataset.d, 10)); if (window.innerWidth <= 860) $('day-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+
+  /* backup */
+  $('export').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify({ app: 'lifemax', version: 1, savedAt: new Date().toISOString(), days: days }, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    var d = new Date();
+    a.href = URL.createObjectURL(blob);
+    a.download = 'lifemax-backup-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    setStatus('Backup saved to your Downloads folder');
+  });
+  $('import').addEventListener('click', function () { $('import-file').click(); });
+  $('import-file').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var o = JSON.parse(r.result);
+        var src = o && o.days && typeof o.days === 'object' ? o.days : null;
+        if (!src) throw new Error('bad');
+        var n = 0;
+        for (var id in src) {
+          if (!/^2026-12-\d\d$/.test(id) || !src[id] || typeof src[id] !== 'object') continue;
+          var dd = { done: {} };
+          var done = src[id].done || {};
+          for (var k in done) if (done[k] === true && /^[a-z_]{1,20}$/.test(k)) dd.done[k] = true;
+          if (typeof src[id].weight === 'number' && src[id].weight >= 30 && src[id].weight <= 250) dd.weight = src[id].weight;
+          days[id] = dd; n++;
+        }
+        save(); renderAll(true);
+        setStatus('Restored ' + n + (n === 1 ? ' day' : ' days') + ' from the backup');
+      } catch (err) { setStatus('That file isn’t a Life Max backup. Pick the file that starts with “lifemax-backup”.', true); }
+      e.target.value = '';
+    };
+    r.readAsText(f);
+  });
+
+  /* tabs */
+  function show(view) {
+    var plan = view === 'plan';
+    $('view-today').hidden = plan; $('view-plan').hidden = !plan;
+    $('tab-today').setAttribute('aria-selected', String(!plan));
+    $('tab-plan').setAttribute('aria-selected', String(plan));
+    try { sessionStorage.setItem('lifemax-view', view); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  $('tab-today').addEventListener('click', function () { show('today'); });
+  $('tab-plan').addEventListener('click', function () { show('plan'); });
+
+  /* refresh "today" when the app comes back after midnight */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    var before = today; computeToday();
+    if (today !== before) { if (sel === before && today >= 1 && today <= N) sel = today; renderBanner(); renderAll(true); }
+  });
+
+  load(); renderBanner(); renderAll(true);
+  try { if (sessionStorage.getItem('lifemax-view') === 'plan') show('plan'); } catch (e) {}
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
