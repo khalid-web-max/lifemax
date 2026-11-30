@@ -316,7 +316,7 @@ tr.total td { font-weight: 600; background: var(--done-soft); }
 
 <section id="p-gym">
   <h2>Gym and cardio</h2>
-  <p class="kicker">4 days a week. Not missing a session matters more than doing the most sessions.</p>
+  <p class="kicker">4 days a week. Not missing a session matters more than doing the most sessions. <strong>This week only:</strong> rest Tue 1, upper Wed 2, lower Thu 3, then rest until Monday 7.</p>
   <div class="tbl"><table>
     <tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr>
     <tr><td>Upper</td><td>Lower</td><td>Rest</td><td>Upper</td><td>Lower</td><td>Rest / walk</td><td>Rest</td></tr>
@@ -495,6 +495,13 @@ tr.total td { font-weight: 600; background: var(--done-soft); }
   ];
   var DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var GYM = { 1: 'Upper body', 2: 'Lower body', 4: 'Upper body', 5: 'Lower body' };
+  // Week 1 is special: rest Tue 1, upper Wed 2, lower Thu 3, then rest until Mon 7.
+  function gymFor(d) {
+    if (d === 2) return 'Upper body';
+    if (d === 3) return 'Lower body';
+    if (d <= 6) return null;
+    return GYM[dowOf(d)] || null;
+  }
   function weekOf(d) { return Math.min(4, Math.floor((d - 1) / 7) + 1); }
   function dowOf(d) { return new Date(Y, M, d).getDay(); }
   function product(d) {
@@ -512,7 +519,7 @@ tr.total td { font-weight: 600; background: var(--done-soft); }
     if (g === 0) extra.push({ k: 'checkin', l: 'Sunday check-in', s: 'Weekly weight average, gym sessions, 1 minute voice recording, save a backup.' });
     if (d === N) extra.push({ k: 'after', l: 'After photos, weight and voice', s: 'Same place, same light, same text as 1 December. Compare them.' });
     var body = [];
-    if (GYM[g]) body.push({ k: 'gym', l: 'Gym: ' + GYM[g], s: 'Stop 1–2 reps before failure. Log every set.' });
+    if (gymFor(d)) body.push({ k: 'gym', l: 'Gym: ' + gymFor(d), s: 'Stop 1–2 reps before failure. Log every set.' });
     if (!weekend) body.push({ k: 'fika', l: 'Incline walks at fika', s: '2 × 20 min at 9%, 4.8 then 4 km/h' });
     body.push({ k: 'steps', l: '10,000 steps' });
     body.push({ k: 'protein', l: 'Protein 160 g or more', s: 'Thick shake: 1 scoop whey + 200 g kvarg + 150 ml milk + ice' });
@@ -659,14 +666,14 @@ tr.total td { font-weight: 600; background: var(--done-soft); }
       var f = document.createElement('i'); f.className = 'fill'; f.style.height = (s.p >= 0.8 ? 0 : Math.round(s.p * 100)) + '%';
       var n = document.createElement('span'); n.textContent = d;
       b.appendChild(f); b.appendChild(n);
-      if (GYM[g]) { var t = document.createElement('span'); t.className = 'g'; t.textContent = GYM[g][0]; b.appendChild(t); }
+      if (gymFor(d)) { var t = document.createElement('span'); t.className = 'g'; t.textContent = gymFor(d)[0]; b.appendChild(t); }
       cal.appendChild(b);
     }
   }
   function renderWeek() {
     var wn = weekOf(sel), w = WEEK[wn];
     $('wk-h').textContent = 'Week ' + wn + ' targets';
-    var rows = [['Dates', w.range, true], ['Wake up', w.wake, true], ['Lights off', w.lights, true], ['New surah', w.surah, false], ['Skincare', w.skin, false], ['Gym', 'Mon upper · Tue lower · Thu upper · Fri lower', false]];
+    var rows = [['Dates', w.range, true], ['Wake up', w.wake, true], ['Lights off', w.lights, true], ['New surah', w.surah, false], ['Skincare', w.skin, false], ['Gym', wn === 1 ? 'Wed 2 upper · Thu 3 lower' : 'Mon upper · Tue lower · Thu upper · Fri lower', false]];
     var dl = $('wk'); dl.textContent = '';
     rows.forEach(function (r) {
       var dt = document.createElement('dt'); dt.textContent = r[0];
